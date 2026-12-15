@@ -30,6 +30,12 @@ Refresh the page once after installing (`Ctrl+R`).
 已发布到 npm 的版本（如后续发布）也可以用短名字安装：
 `dsh plugin --profile desktop add dsh-chat-find`。
 
+## Compatibility / 兼容性
+
+Supports DeepSeek Harness 0.2.2+ (including 0.3.0 prereleases and 0.3.x).
+The 0.3.0 Chat view moved the "load earlier" control into a multi-state button;
+this release reads its state spans so loading older history keeps working.
+
 ## Usage / 用法
 
 | Action | Key |
@@ -99,6 +105,7 @@ Refractive edge distortion of the content behind the glass is not possible with
 
 ```sh
 node test/wiring.test.cjs        # offline wiring checks (slots, command, locales)
+node test/older-control.test.cjs # 0.2.x / 0.3.0 "load earlier" control adapter
 node test/build-preview.cjs      # renders light/dark preview HTML from client.js
 ```
 

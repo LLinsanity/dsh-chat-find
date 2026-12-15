@@ -17,28 +17,33 @@ window.__ModuleLoader__.load({
     const HIGHLIGHT_CURRENT = 'conversation-find-current';
 
     /**
-     * Every locale the Chat view ships a "load earlier" label for, plus its
-     * loading variant. Matching the visible label keeps this working without
-     * depending on hashed CSS module class names.
+     * Labels of the "load earlier" control in releases that rendered one label
+     * at a time (through 0.2.x). 0.3.0 renders five state spans inside the
+     * button instead; olderControlState reads those spans by order, and these
+     * labels remain the legacy fallback.
      */
     const OLDER_LABELS = new Set([
       '加载更早',
-      '加载中',
       'Load earlier',
-      'Loading',
       '以前を読み込む',
-      '読み込み中',
       'Cargar antes',
-      'Cargando',
       'Charger plus tôt',
-      'Chargement',
       'Früher laden',
-      'Wird geladen',
       'Загрузить раньше',
-      'Загрузка',
       'Carregar mais cedo',
+    ]);
+    const LOADING_LABELS = new Set([
+      '加载中',
+      '正在加载',
+      'Loading',
+      '読み込み中',
+      'Cargando',
+      'Chargement',
+      'Wird geladen',
+      'Загрузка',
       'Carregando',
     ]);
+    const OLDER_CONTROL_STATES = ['more', 'loading', 'processing', 'error', 'start'];
 
     const highlightApi =
       typeof CSS !== 'undefined' &&
@@ -125,15 +130,50 @@ window.__ModuleLoader__.load({
       return nodes;
     }
 
+    function visibleOlderLabel(button) {
+      const spans = button.querySelectorAll(':scope > span');
+      if (spans.length > 0) {
+        let text = '';
+        for (const span of spans) {
+          if (span.getAttribute('aria-hidden') !== 'true') {
+            text += String(span.textContent || '');
+          }
+        }
+        const trimmed = text.trim();
+        if (trimmed !== '') return trimmed;
+      }
+      return String(button.textContent || '').trim();
+    }
+
+    function olderControlState(button) {
+      if (button === null) return 'none';
+      const spans = button.querySelectorAll(':scope > span');
+      if (spans.length >= OLDER_CONTROL_STATES.length) {
+        for (let index = 0; index < OLDER_CONTROL_STATES.length; index += 1) {
+          if (spans[index].getAttribute('aria-hidden') !== 'true') {
+            return OLDER_CONTROL_STATES[index];
+          }
+        }
+      }
+      const label = visibleOlderLabel(button);
+      if (LOADING_LABELS.has(label)) return 'loading';
+      if (OLDER_LABELS.has(label)) return 'more';
+      return button.disabled ? 'start' : 'more';
+    }
+
     function hasOlderControl() {
-      return findOlderControl() !== null;
+      const control = findOlderControl();
+      if (control === null) return false;
+      return olderControlState(control) !== 'start';
     }
 
     function findOlderControl() {
       const scope = document.querySelector('[data-conversation-scroll]') || document;
+      const nativeControl = scope.querySelector('[data-chat-history] button');
+      if (nativeControl !== null) return nativeControl;
       const buttons = scope.querySelectorAll('button');
       for (const button of buttons) {
-        const label = String(button.textContent || '').trim();
+        const label = visibleOlderLabel(button);
         if (OLDER_LABELS.has(label)) return button;
       }
       return null;
@@ -291,18 +331,43 @@ window.__ModuleLoader__.load({
       if (state.busy) return;
       patch({ busy: true, note: t('loadingHistory') });
       let pages = 0;
+      const busyStates = new Set(['loading', 'processing']);
+
       while (pages < MAX_HISTORY_PAGES) {
-        const button = findOlderControl();
+        let button = findOlderControl();
         if (button === null) break;
-        if (button.disabled) {
-          await wait(200);
-          const again = findOlderControl();
-          if (again === null || again.disabled) break;
+        let controlState = olderControlState(button);
+
+        // A previous page may still be loading. Wait for it to settle before
+        // asking for the next one, so repeated clicks do not pile up.
+        if (busyStates.has(controlState)) {
+          const until = Date.now() + 8000;
+          while (Date.now() < until && busyStates.has(controlState)) {
+            await wait(100);
+            button = findOlderControl();
+            if (button === null) break;
+            controlState = olderControlState(button);
+          }
+          if (button === null || busyStates.has(controlState)) break;
         }
+
+        if (button.disabled || controlState === 'start') break;
+
         button.click();
         pages += 1;
-        await wait(260);
+        await wait(160);
+
+        const until = Date.now() + 8000;
+        while (Date.now() < until) {
+          button = findOlderControl();
+          if (button === null) break;
+          controlState = olderControlState(button);
+          if (!busyStates.has(controlState)) break;
+          await wait(100);
+        }
+        if (button === null || controlState === 'start' || controlState === 'error') break;
       }
+
       await wait(250);
       patch({ busy: false });
       runSearch(state.query);
