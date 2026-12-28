@@ -32,9 +32,10 @@ Refresh the page once after installing (`Ctrl+R`).
 
 ## Compatibility / 兼容性
 
-Supports DeepSeek Harness 0.2.2+ (including 0.3.0 prereleases and 0.3.x).
-The 0.3.0 Chat view moved the "load earlier" control into a multi-state button;
-this release reads its state spans so loading older history keeps working.
+Supports DeepSeek Harness 0.2.2 through 0.4.x (including 0.4.0 prereleases;
+verified against 0.4.0-rc.1). The 0.3.0 Chat view moved the "load earlier"
+control into a multi-state button; this release reads its state spans so loading
+older history keeps working.
 
 ## Usage / 用法
 
